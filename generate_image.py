@@ -1,7 +1,8 @@
 """
 generate_image.py
-يولد صورة مربعة (1080x1080) لدعاء باللغة العربية، جاهزة للنشر فـ Instagram و Facebook.
+يولد صورة لدعاء باللغة العربية، جاهزة للنشر فـ Instagram و Facebook.
 يعتمد على محرك raqm المدمج فـ Pillow للتشكيل العربي الصحيح (بلا حاجة لـ arabic_reshaper).
+خيار transparent=True يولّد طبقة شفافة (نص + تعتيم خفيف) لتوضع فوق فيديو خلفية.
 """
 import os
 from PIL import Image, ImageDraw, ImageFont
@@ -18,6 +19,9 @@ THEMES = {
     "evening":   {"top": (72, 61, 139),   "bottom": (25, 25, 60),    "label": "دعاء المساء"},
     "general":   {"top": (46, 125, 100),  "bottom": (18, 60, 50),    "label": "دعاء"},
 }
+
+# شدة التعتيم فوق فيديو الخلفية (0 شفاف تماما - 255 أسود تماما)
+OVERLAY_DARKNESS = 110
 
 
 def _vertical_gradient(size, top_color, bottom_color):
@@ -53,10 +57,18 @@ def _wrap_arabic(draw, text, font, max_width):
     return lines
 
 
-def generate_dua_image(text, category="general", source="", output_path="output.png", width=SIZE, height=SIZE):
+def generate_dua_image(text, category="general", source="", output_path="output.png",
+                       width=SIZE, height=SIZE, transparent=False):
     theme = THEMES.get(category, THEMES["general"])
-    img = _vertical_gradient((width, height), theme["top"], theme["bottom"])
-    draw = ImageDraw.Draw(img)
+
+    if transparent:
+        # طبقة شفافة فيها تعتيم خفيف فقط، لتوضع فوق فيديو الخلفية
+        img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        draw.rectangle([0, 0, width, height], fill=(0, 0, 0, OVERLAY_DARKNESS))
+    else:
+        img = _vertical_gradient((width, height), theme["top"], theme["bottom"])
+        draw = ImageDraw.Draw(img)
 
     # إطار زخرفي خفيف
     margin = 40
@@ -116,7 +128,7 @@ def generate_dua_image(text, category="general", source="", output_path="output.
         bbox = draw.textbbox((0, 0), source_text, font=source_font, direction="rtl")
         lw = bbox[2] - bbox[0]
         draw.text(((width - lw) / 2, height - int(height * 0.13)), source_text, font=source_font,
-                   fill=(255, 255, 255), direction="rtl")
+                  fill=(255, 255, 255), direction="rtl")
 
     img.save(output_path, "PNG")
     return output_path
